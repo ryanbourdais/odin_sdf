@@ -2,7 +2,7 @@
 
 ## Current Milestone: Odin OpenGL SDF Foundation
 
-Goal: build a small Odin/OpenGL application that renders SDF-of-the-month prompts through a fullscreen raymarching fragment shader.
+Goal: build a small Odin/OpenGL application that renders shared SDF-of-the-month algorithms through a fullscreen raymarching fragment shader.
 
 Architecture direction:
 
@@ -24,7 +24,7 @@ Odin OpenGL SDF Foundation is complete when:
 - A fullscreen triangle renders.
 - A fragment shader raymarches a simple SDF sphere.
 - The shader receives time, resolution, and camera data.
-- The August SDF prompt can replace the sphere `de(vec3 p)` function.
+- The August SDF algorithm can replace the sphere `de(vec3 p)` function.
 
 ## Deliverable Set 0: Rename And Direction
 
@@ -110,7 +110,7 @@ Tasks:
 - [X] Add renderer clear function.
 - [X] Add window present function.
 - [X] Add Escape-to-close handling.
-- [ ] Add frame timing.
+- [X] Add frame timing.
 - [ ] Add optional FPS title update.
 
 ## Deliverable Set 4: Fullscreen Shader Pass
@@ -151,18 +151,18 @@ Exit criteria:
 
 Tasks:
 
-- [ ] Add renderer fields for `u_resolution`, `u_time`, and `u_frame` uniform locations.
-- [ ] Query uniform locations after shader program creation.
-- [ ] Track frame index in renderer or app state.
-- [ ] Track elapsed time from app startup.
-- [ ] Upload uniforms before drawing the fullscreen triangle.
-- [ ] Verify resizing keeps the gradient normalized to the window.
+- [X] Add renderer fields for `u_resolution`, `u_time`, and `u_frame` uniform locations.
+- [X] Query uniform locations after shader program creation.
+- [X] Track frame index in renderer or app state.
+- [X] Track elapsed time from app startup.
+- [X] Upload uniforms before drawing the fullscreen triangle.
+- [X] Verify resizing keeps the gradient normalized to the window.
 
 ## Deliverable Set 5: SDF Raymarcher V0
 
 Suggested branch: `feat-sdf-raymarcher-v0`
 
-Goal: establish the shader convention that makes monthly prompts easy to drop in.
+Goal: establish the shader convention that makes monthly SDF algorithms easy to drop in, inspect, and tune.
 
 Exit criteria:
 
@@ -175,19 +175,71 @@ Exit criteria:
 
 Tasks:
 
-- [ ] Define uniform names and CPU upload path.
-- [ ] Add CPU-side camera state and basis generation.
-- [ ] Add input-driven camera movement.
-- [ ] Implement raymarch loop.
-- [ ] Implement normal estimation.
-- [ ] Implement basic diffuse/specular lighting.
-- [ ] Add conservative step-scale controls for distance estimators.
+- [X] Define uniform names and CPU upload path.
+- [X] Add CPU-side camera state and basis generation.
+- [X] Add input-driven camera movement.
+- [X] Implement raymarch loop.
+- [X] Implement normal estimation.
+- [X] Implement basic diffuse/specular lighting.
+- [X] Add conservative step-scale controls for distance estimators.
+
+## Deliverable Set 5A: Camera Uniforms And Movement
+
+Suggested branch: `feat-camera-uniforms-movement`
+
+Goal: move the camera out of hardcoded shader constants and into CPU-owned state so SDF scenes can be inspected interactively.
+
+Exit criteria:
+
+- Renderer owns or receives camera origin, basis vectors, and FOV.
+- Shader receives camera uniforms for origin, forward, right, up, and FOV.
+- WASD moves the camera relative to its basis.
+- Mouse-look or a simpler first-pass keyboard-look path can rotate the camera.
+- The sphere remains visible and inspectable through the uploaded camera.
+
+Tasks:
+
+- [X] Add camera uniform declarations to `sdf.frag`.
+- [X] Add camera uniform locations to `Renderer`.
+- [X] Add a CPU-side camera struct/state.
+- [X] Upload camera uniforms every frame.
+- [X] Replace hardcoded `ro`/`rd` in `sdf.frag` with camera uniforms.
+- [X] Add first-pass keyboard movement.
+- [X] Add first-pass mouse look or defer with a documented reason.
+
+Completed movement slice:
+
+- [X] Add WASD plus Q/E camera translation using the existing camera basis vectors.
+
+Completed timing slice:
+
+- [X] Add frame delta timing and scale camera movement by `dt`.
+
+Decision:
+
+- [X] Use mouse look rather than keyboard yaw/pitch for first-pass camera rotation.
+
+Current next task:
+
+- [X] Add mouse-look camera rotation using GLFW cursor capture.
+- [X] Add conservative step-scale controls for distance estimators.
+- [X] Add August `rot`, `hash`, `lpNorm`, and `de` functions.
+- [ ] Tune August shader performance for laptop GPUs.
+
+Performance tuning notes:
+
+- [X] Prefer the fast-preview raymarch constants before reducing the August algorithm loop count.
+- [X] Avoid disabling normal estimation as the default preview path because it removes too much visual value.
+- [ ] Tune `MAX_DISTANCE` down to reduce raymarch work while keeping the structure inspectable.
+- [X] Add a warmer miniature/backyard color grade for still renders.
+- [X] Add tone mapping and gamma correction for still-render color response.
+- [X] Add organic material variation using cell-local radial/petal fields, normals, and surface position.
 
 ## Deliverable Set 6: August Prompt Integration
 
 Suggested branch: `feat-august-sdf-prompt`
 
-Goal: prove the renderer can host a real SDF-of-the-month prompt.
+Goal: prove the renderer can host a shared SDF-of-the-month algorithm.
 
 Exit criteria:
 
@@ -195,14 +247,17 @@ Exit criteria:
 - The August `de(vec3 p)` replaces the sphere.
 - Camera defaults frame the structure.
 - Step scale and max-step constants are easy to tune.
-- The shader remains isolated enough that the next monthly prompt can replace only the SDF section.
+- The shader remains isolated enough that the next monthly algorithm can replace only the SDF section.
 
 Tasks:
 
-- [ ] Add August `rot`, `hash`, `lpNorm`, and `de` functions.
+- [X] Add August `rot`, `hash`, `lpNorm`, and `de` functions.
 - [ ] Tune camera origin/direction/FOV.
 - [ ] Tune max distance, hit epsilon, step count, and safety factor.
-- [ ] Add a short note documenting which shader block gets swapped each month.
+- [ ] Add a fast-preview preset for expensive monthly distance estimators.
+- [X] Add an art-direction pass for color palettes and still-image output.
+- [X] Add AO/shadow/tone-map lighting pass before considering full PBR.
+- [X] Add a short note documenting which shader block gets swapped each month.
 
 ## Deferred
 

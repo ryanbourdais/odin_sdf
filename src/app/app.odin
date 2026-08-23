@@ -11,6 +11,7 @@ run :: proc() {
 
     for !renderer.should_close(&r) {
         renderer.poll_events()
+        renderer.update_timing(&r)
         renderer.handle_input(&r)
         renderer.render_frame(&r)
         renderer.present(&r)
