@@ -14,15 +14,16 @@ uniform vec3 u_camera_up;
 uniform float u_fov_y;
 
 // Raymarch tuning knobs. Monthly distance estimators often need these adjusted.
-const int MAX_STEPS = 64;
+const int MAX_STEPS = 160;
 const float MAX_DISTANCE = 80.0;
-const float HIT_EPSILON = 0.003;
-const float NORMAL_EPSILON = 0.003;
-const float STEP_SCALE = 1.0;
+const float HIT_EPSILON = 0.0008;
+const float NORMAL_EPSILON = 0.0008;
+const float STEP_SCALE = 0.8;
 
 // Monthly SDF algorithm block. Replace this section for each SDF-of-the-month prompt.
 #define rot(a) mat2(cos(a), sin(a), -sin(a), cos(a))
 
+/*
 float hash(float x) {
     return fract(sin(x * 234.123 + 156.2));
 }
@@ -51,6 +52,36 @@ float de(vec3 p) {
 
     return 0.6 * dot(abs(p), normalize(vec3(1.0, 2.0, 3.0))) / s - 0.002;
 }
+*/
+
+vec2 fold2(vec2 p, vec2 v) {
+    return p - 2.0 * min(0.0, dot(p, v)) * v;
+}
+
+float de(vec3 p) {
+    p.z += 1.0;
+
+    float s = 3.0;
+    float l = 0.0;
+
+    for (int i = 1; i < 15; i++) {
+        p.xy = fold2(p.xy, normalize(vec2(1.0, -1.3)));
+        p.y = -abs(p.y);
+        p.y += 0.5;
+        p.xz = abs(p.xz);
+        p.yz = fold2(p.yz, normalize(vec2(8.0, -1.0)));
+        p.x -= 0.5;
+        p.yz = fold2(p.yz, normalize(vec2(1.0, -2.0)));
+        p -= vec3(1.8, 0.4, 0.1);
+
+        l = 2.6 / dot(p, p);
+        p *= l;
+        p += vec3(1.8, 0.7, 0.2);
+        s *= l;
+    }
+
+    return length(p.xy) / s;
+}
 
 // Renderer support code. Keep this stable unless changing the lighting/rendering model.
 vec3 estimate_normal(vec3 p) {
@@ -77,7 +108,7 @@ float raymarch(vec3 ro, vec3 rd) {
             break;
         }
 
-        t += max(d * STEP_SCALE, HIT_EPSILON);
+        t += d * STEP_SCALE;
     }
     return -1.0;
 }
@@ -147,36 +178,42 @@ void main() {
     float spec = pow(max(dot(n, half_dir), 0.0), 24.0) * 0.25;
     float wrap = max(dot(n, light_dir) * 0.5 + 0.5, 0.0);
 
-    vec2 cell_p = fract(p.xz) - 0.5;
-    float radial = length(cell_p) * 2.0;
-    float bloom = smoothstep(1.0, 0.0, radial);
-    float petal = 0.5 + 0.5 * sin(atan(cell_p.y, cell_p.x) * 6.0 + radial * 8.0);
-
     float grain =
         0.5 +
         0.5 * sin(p.x * 17.0 + p.y * 23.0 + p.z * 19.0);
 
-    float vein = smoothstep(0.45, 0.55, sin(atan(cell_p.y, cell_p.x) * 12.0 + radial * 18.0));
-
     float rim = pow(1.0 - max(dot(n, -rd), 0.0), 2.0);
 
     // Art direction block. Tune this per scene without changing the distance estimator.
-    vec3 leaf_shadow = vec3(0.035, 0.075, 0.045);
-    vec3 leaf_green = vec3(0.16, 0.34, 0.09);
-    vec3 warm_green = vec3(0.36, 0.46, 0.14);
-    vec3 petal_gold = vec3(0.95, 0.55, 0.16);
-    vec3 petal_orange = vec3(0.85, 0.28, 0.08);
+    float strata =
+        0.5 +
+        0.5 * sin(p.y * 2.2 + p.x * 0.8 + p.z * 0.6);
 
-    vec3 leaf = mix(leaf_green, warm_green, bloom * 0.55);
-    vec3 flower = mix(petal_orange, petal_gold, petal);
-    vec3 base = mix(leaf, flower, bloom * 0.85);
-    
-    base *= 0.85 + grain * 0.25;
-    base = mix(base, petal_gold, vein * bloom * 0.18);
+    float mineral =
+        0.5 +
+        0.5 * sin(p.x * 13.0 + p.y * 5.0 - p.z * 9.0);
+
+    float cavity = 1.0 - ao;
+    float edge_wear = pow(rim, 1.8);
+
+    vec3 deep_crevice = vec3(0.035, 0.030, 0.025);
+    vec3 cool_stone = vec3(0.24, 0.27, 0.24);
+    vec3 warm_stone = vec3(0.48, 0.39, 0.27);
+    vec3 ochre = vec3(0.62, 0.45, 0.20);
+    vec3 lichen = vec3(0.20, 0.30, 0.14);
+
+    vec3 stone = mix(cool_stone, warm_stone, strata);
+    stone = mix(stone, ochre, smoothstep(0.62, 0.92, mineral) * 0.35);
+    stone = mix(stone, lichen, smoothstep(0.85, 0.98, mineral) * 0.06);
+    stone = mix(stone, deep_crevice, cavity * 0.45);
+
+    vec3 base = stone;
+    base *= 0.82 + grain * 0.28;
+    base = mix(base, vec3(0.72, 0.64, 0.50), edge_wear * 0.18);
 
     vec3 color = base * (0.12 + wrap * 0.45 * ao + diffuse * shadow * 0.85);
-    color += petal_gold * spec * shadow * bloom;
-    color += vec3(0.9, 0.35, 0.08) * rim * bloom * 0.2;
+    color += vec3(0.72, 0.64, 0.50) * spec * shadow * (0.25 + edge_wear * 0.75);
+    color += vec3(0.50, 0.42, 0.30) * rim * 0.12;
     color *= mix(0.25, 1.0, ao);
 
     float fog = smoothstep(8.0, MAX_DISTANCE, t);

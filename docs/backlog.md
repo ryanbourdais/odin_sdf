@@ -12,6 +12,8 @@ Architecture direction:
 - Use Odin's `vendor:OpenGL` package for OpenGL bindings/loading.
 - Keep the first renderer as a fullscreen shader playground.
 - Keep the project shader-first: most monthly work should happen inside `sdf.frag`.
+- Main-line the shading model toward lightweight PBR instead of expanding ad hoc Phong/Blinn-Phong lighting.
+- Treat a 2019 MacBook iGPU as the primary performance constraint; prefer measurable shader-cost reductions before adding heavier effects.
 
 ## Milestone Exit Criteria
 
@@ -225,6 +227,9 @@ Current next task:
 - [X] Add conservative step-scale controls for distance estimators.
 - [X] Add August `rot`, `hash`, `lpNorm`, and `de` functions.
 - [ ] Tune August shader performance for laptop GPUs.
+- [X] Add a lower-cost prior-month SDF formula as an alternate scene.
+- [ ] Start lightweight PBR material model for SDF surfaces.
+- [ ] Add a laptop/iGPU performance plan, including CPU-offload experiments where appropriate.
 
 Performance tuning notes:
 
@@ -234,6 +239,7 @@ Performance tuning notes:
 - [X] Add a warmer miniature/backyard color grade for still renders.
 - [X] Add tone mapping and gamma correction for still-render color response.
 - [X] Add organic material variation using cell-local radial/petal fields, normals, and surface position.
+- [ ] Avoid further Phong/Blinn-Phong expansion; next shading work should feed into a PBR-style material model.
 
 ## Deliverable Set 6: August Prompt Integration
 
@@ -259,6 +265,72 @@ Tasks:
 - [X] Add AO/shadow/tone-map lighting pass before considering full PBR.
 - [X] Add a short note documenting which shader block gets swapped each month.
 
+## Deliverable Set 6A: Alternate Prior-Month SDF
+
+Suggested branch: `feat-prior-month-sdf-alt`
+
+Goal: add a prior-month SDF algorithm that is friendlier to limited hardware than the August formula while preserving the shader-lab workflow.
+
+Exit criteria:
+
+- A selected prior-month `de(vec3 p)` replaces the August block cleanly.
+- The selected formula uses the existing raymarch, camera, lighting, AO, and tone-map pipeline.
+- Raymarch constants are tuned for interactive inspection on the current laptop.
+- The previous August formula remains easy to recover from git history or documentation.
+
+Tasks:
+
+- [X] Swap in the fold/inversion prior-month SDF with no trigonometric calls.
+- [X] Move any macro-style fold helper into a GLSL helper function.
+- [ ] Tune `MAX_STEPS`, `MAX_DISTANCE`, and `HIT_EPSILON` for the alternate formula.
+- [ ] Adjust the art-direction block toward an organic rock palette for the alternate formula.
+
+## Deliverable Set 7: Lightweight SDF PBR
+
+Suggested branch: `feat-lightweight-sdf-pbr`
+
+Goal: replace the current ad hoc diffuse/spec/rim lighting stack with a compact PBR-style material model suitable for SDF stills.
+
+Exit criteria:
+
+- Shading uses named material inputs: albedo, roughness, metallic, specular/F0, AO, and emission where useful.
+- Direct lighting uses a lightweight microfacet BRDF rather than adding more Phong/Blinn-Phong terms.
+- Existing AO, soft shadow, tone mapping, and gamma correction are retained or adapted.
+- Organic palette variation feeds material parameters instead of only final color.
+- The shader remains understandable enough for monthly SDF algorithm swaps.
+
+Tasks:
+
+- [ ] Add material parameter block in `main` for albedo, roughness, metallic, F0, and emission.
+- [ ] Add Schlick Fresnel helper.
+- [ ] Add GGX normal distribution helper.
+- [ ] Add Smith/Schlick geometry helper.
+- [ ] Replace current specular/rim additions with a compact Cook-Torrance direct-light function.
+- [ ] Keep diffuse energy roughly balanced with specular response.
+- [ ] Re-tune tone mapping after PBR conversion.
+
+## Deliverable Set 8: Laptop/iGPU Performance Plan
+
+Suggested branch: `perf-igpu-sdf-paths`
+
+Goal: make the renderer usable on the current 2019 MacBook/iGPU setup by reducing fragment-shader pressure and evaluating CPU-side alternatives where they make sense.
+
+Exit criteria:
+
+- The renderer has a documented fast-preview path for expensive SDF algorithms.
+- Shader cost is reduced before adding new visual effects.
+- Performance knobs are named and easy to tune per monthly algorithm.
+- CPU-side experiments are scoped to tasks where the CPU can reduce GPU work instead of duplicating expensive per-pixel raymarching.
+
+Tasks:
+
+- [ ] Add an internal low-resolution render target and upscale to the window.
+- [ ] Add quality presets for `MAX_STEPS`, `MAX_DISTANCE`, AO samples, shadow samples, and normal epsilon.
+- [ ] Add a cheap lighting mode that keeps normals but disables AO/shadow for navigation.
+- [ ] Evaluate CPU-generated proxy bounds or tiles to skip empty-space raymarching.
+- [ ] Evaluate CPU preview rendering only for still/offline output, not interactive camera movement.
+- [ ] Document which monthly formulas are GPU-heavy and why.
+
 ## Deferred
 
 - Vulkan backend.
@@ -269,6 +341,7 @@ Tasks:
 - Textures/material library.
 - Compute shader SDF workflows.
 - CPU meshing of SDFs.
+- Full offline CPU raymarch renderer.
 - SDF collision.
 - Shader hot reload beyond manual rebuild/restart.
 - RenderDoc capture workflow.
